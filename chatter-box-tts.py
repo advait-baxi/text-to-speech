@@ -18,6 +18,7 @@ Features:
 - Modular design with reusable utility modules
 - Local model loading from specified path
 - Configurable language, voice, exaggeration, and pacing
+- Interactive user prompts for permission and continuation
 
 Usage:
     python chatter-box-tts.py
@@ -158,19 +159,127 @@ def process_text_files(tts_engine,
     return ProcessingResult(success_count=success_count, failure_count=failure_count)
 
 
+def ask_permission(input_files: List[Path], logger: Logger) -> bool:
+    """
+    List input files and ask user for permission to start conversion.
+    
+    Args:
+        input_files: List of input text file paths
+        logger: Logger instance for output
+        
+    Returns:
+        True if user grants permission (Y/y), False otherwise (N/n)
+    """
+    logger.subsection("Files to Convert")
+    logger.log(f"Found {len(input_files)} text file(s) in '{INPUT_DIR}':")
+    logger.log("")
+    
+    for i, input_file in enumerate(input_files, 1):
+
+        try:
+
+            text = read_text_file(input_file)
+            char_count = len(text) if text else 0
+
+        except Exception:
+            char_count = 0
+
+        logger.log(f"  {i:3d}. {input_file.name} ({char_count} characters)")
+    
+    logger.log("")
+    logger.log(f"Total: {len(input_files)} file(s) will be converted to WAV format.")
+    logger.log("")
+    
+    while True:
+
+        try:
+
+            response = input("  Proceed with conversion? (Y/N): ").strip().upper()
+            if response == "Y":
+
+                logger.log("")
+                logger.log("✓ Permission granted. Starting conversion...")
+                logger.log("")
+
+                return True
+            
+            elif response == "N":
+
+                logger.log("")
+                logger.log("✗ Conversion cancelled by user.")
+                logger.log("")
+
+                return False
+            
+            else:
+                logger.log("  Invalid input. Please press Y or N.")
+
+        except (EOFError, KeyboardInterrupt):
+
+            logger.log("")
+            logger.log("✗ Conversion cancelled by user.")
+            logger.log("")
+
+            return False
+
+
+def ask_continue(logger: Logger) -> bool:
+    """
+    Ask user whether to continue with another batch or quit.
+    
+    Args:
+        logger: Logger instance for output
+        
+    Returns:
+        True if user wants to continue (c), False if quit (q)
+    """
+    logger.log("")
+
+    while True:
+
+        try:
+
+            response = input("  Press 'c' to continue with more files or 'q' to quit: ").strip().lower()
+            if response == "c":
+
+                logger.log("")
+                logger.log("→ Restarting conversion process...")
+                logger.log("")
+
+                return True
+            
+            elif response == "q":
+
+                logger.log("")
+                logger.log("✓ Exiting Chatterbox TTS.")
+                logger.log("")
+
+                return False
+            
+            else:
+                logger.log("  Invalid input. Please press 'c' to continue or 'q' to quit.")
+
+        except (EOFError, KeyboardInterrupt):
+
+            logger.log("")
+            logger.log("✓ Exiting Chatterbox TTS.")
+            logger.log("")
+
+            return False
+
+
 def main() -> int:
     """
     Main entry point for the TTS script.
-
+    Supports continuous loop: list files -> ask permission -> convert -> ask continue/quit.
+    
     Returns:
         Exit code (0 for success, 1 for failure)
     """
     # Initialize logger
     logger = Logger()
 
-    logger.section("Chatterbox TTS - Batch Text-to-Speech Generator")
-
-    # Validate directories
+    # Validate directories once at startup
     validation_result = validate_directories()
     if not validation_result.success:
 
@@ -181,12 +290,12 @@ def main() -> int:
 
     logger.log(f"Output directory ready: {OUTPUT_DIR}")
 
-    # Find reference audio
+    # Find reference audio once at startup
     ref_info = get_reference_audio_info(reference_filename=DEFAULT_REFERENCE_AUDIO)
     reference_audio = ref_info.path
     
     if reference_audio:
-        
+
         if ref_info.found_by_name:
             logger.success(f"Reference audio found (by name): {reference_audio.name}")
         else:
@@ -196,20 +305,10 @@ def main() -> int:
         logger.log("Reference directory not found or no audio file present.")
         logger.log("Voice cloning will be disabled. Using default voice.")
 
-    # Get input files
-    input_files = get_input_files()
-    if not input_files:
-
-        logger.warning(f"No {TEXT_FILE_EXTENSION} files found in input folder: {INPUT_DIR}")
-        logger.log("Add text files to the input folder and run again.")
-
-        return 0
-
-    logger.log(f"Found {len(input_files)} text file(s) to process")
-
-    # Import and initialize Chatterbox Multilingual TTS
+    # Initialize Chatterbox Multilingual TTS once at startup
     try:
-        logger.log("Initializing Chatterbox Multilingual TTS engine...")
+
+        logger.section("Initializing Chatterbox Multilingual TTS Engine")
         logger.log(f"  Model directory: {MODEL_DIR}")
         logger.log(f"  Language: {LANGUAGE}")
         logger.log(f"  Exaggeration: {EXAGGERATION}")
@@ -221,7 +320,7 @@ def main() -> int:
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
         # Load model from local path
-        tts = ChatterboxMultilingualTTS.from_local(ckpt_dir= MODEL_DIR,device=device)
+        tts = ChatterboxMultilingualTTS.from_local(ckpt_dir=MODEL_DIR, device=device)
         
         logger.success("TTS engine initialized successfully")
 
@@ -248,28 +347,61 @@ def main() -> int:
     else:
         logger.log("No voice sample specified. Using default model voice.")
 
-    # Process all files
-    logger.subsection("Starting batch processing...")
+    # Main loop: list files -> ask permission -> convert -> ask continue/quit
+    while True:
 
-    result = process_text_files(tts,
-                                voice_sample_path,
-                                input_files,
-                                logger,
-                                language=LANGUAGE,
-                                exaggeration=EXAGGERATION,
-                                cfg_weight=CFG_WEIGHT)
+        logger.section("Chatterbox TTS - Batch Conversion")
 
-    # Summary
-    logger.subsection("Processing complete!")
+        # Get input files for this cycle
+        input_files = get_input_files()
+        
+        if not input_files:
 
-    logger.log(f"  Successful: {result.success_count}")
-    logger.log(f"  Failed:     {result.failure_count}")
-    logger.log(f"  Total:      {result.total}")
-    logger.log(f"  Output folder: {OUTPUT_DIR}")
-    
-    logger.section("Process completed")
+            logger.warning(f"No {TEXT_FILE_EXTENSION} files found in input folder: {INPUT_DIR}")
+            logger.log("Add text files to the input folder to continue.")
+            
+            if not ask_continue(logger):
+                return 0
+            
+            continue
 
-    return 0 if result.all_success else 1
+        # List files and ask for permission
+        if not ask_permission(input_files, logger):
+
+            logger.log("Conversion cancelled. Returning to file selection...")
+            logger.log("")
+            
+            if not ask_continue(logger):
+                return 0
+            
+            continue
+
+        # Process all files
+        logger.subsection("Starting batch processing...")
+
+        result = process_text_files(tts,
+                                    voice_sample_path,
+                                    input_files,
+                                    logger,
+                                    language=LANGUAGE,
+                                    exaggeration=EXAGGERATION,
+                                    cfg_weight=CFG_WEIGHT)
+
+        # Summary
+        logger.subsection("Processing complete!")
+
+        logger.log(f"  Successful: {result.success_count}")
+        logger.log(f"  Failed:     {result.failure_count}")
+        logger.log(f"  Total:      {result.total}")
+        logger.log(f"  Output folder: {OUTPUT_DIR}")
+        
+        logger.section("")
+
+        # Ask user to continue or quit
+        if not ask_continue(logger):
+            return 0
+
+        # Loop continues back to listing input files
 
 
 if __name__ == "__main__":

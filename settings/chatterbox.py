@@ -26,17 +26,17 @@ LANGUAGE = "hi"
 # Voice sample: Optional path to a 5-10 sec .wav file for voice cloning
 # Examples: Path(r"C:\voices\male_ref.wav") or Path(r".\reference\my_voice.wav")
 # If None, uses the default voice from the model
-VOICE_SAMPLE = Path(r".\reference\hi-male-2.mp3")
+VOICE_SAMPLE = Path(r".\reference\hi-male-1.wav")
 
 # Exaggeration: Emotion & expressiveness intensity
 # Range: 0.0 to 2.0 | Practical: 0.25 to 1.0
 # 0.3 = calm/neutral, 0.5 = balanced default, 0.8+ = dramatic/expressive (above 1.2 may distort)
-EXAGGERATION = 0.5
+EXAGGERATION = 0.3
 
 # CFG Weight: Speaking pace & adherence to voice rhythm
 # Range: 0.0 to 1.0 | Practical: 0.2 to 0.9
 # Lower = faster/freer delivery (0.3), 0.5 = default, Higher = slower/steadier narration (0.7-0.85)
-CFG_WEIGHT = 0.5
+CFG_WEIGHT = 0.7
 
 # ─────────────────────────────────────────────
 # DOCUMENTARY VOICE PRESETS
