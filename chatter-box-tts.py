@@ -142,6 +142,8 @@ def process_text_files(tts_engine,
             
             audio = tts_engine.generate(text, **gen_kwargs)
 
+            logger.detail(f"Saving the output file: {output_file.name}")
+
             # Save audio
             soundfile.write(str(output_file), audio.squeeze().cpu().numpy(), tts_engine.sr)
 
@@ -259,11 +261,13 @@ def main() -> int:
 
     # Summary
     logger.subsection("Processing complete!")
+
     logger.log(f"  Successful: {result.success_count}")
     logger.log(f"  Failed:     {result.failure_count}")
     logger.log(f"  Total:      {result.total}")
     logger.log(f"  Output folder: {OUTPUT_DIR}")
-    logger.section("")
+    
+    logger.section("Process completed")
 
     return 0 if result.all_success else 1
 

@@ -26,7 +26,7 @@ LANGUAGE = "hi"
 # Voice sample: Optional path to a 5-10 sec .wav file for voice cloning
 # Examples: Path(r"C:\voices\male_ref.wav") or Path(r".\reference\my_voice.wav")
 # If None, uses the default voice from the model
-VOICE_SAMPLE = None
+VOICE_SAMPLE = Path(r".\reference\hi-male-2.mp3")
 
 # Exaggeration: Emotion & expressiveness intensity
 # Range: 0.0 to 2.0 | Practical: 0.25 to 1.0
